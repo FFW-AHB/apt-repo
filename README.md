@@ -1,4 +1,4 @@
-# apt-repro
+# apt-repo
 
 Central FFW-AHB Debian package archive.
 
