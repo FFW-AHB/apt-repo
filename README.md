@@ -15,7 +15,7 @@ The archive targets Debian 12 (`bookworm`) and Debian 13 (`trixie`). Available a
    gpg --show-keys --fingerprint apt-repo.asc
    ```
 
-   The expected fingerprint is `------ TBC ------`.
+   The expected fingerprint is `D5273599C7E324C5FDBEE712AA5C23EE090E56D1`.
 
 2. If the fingerprint matches, install the key and register the archive. Set `suite=trixie` for Debian 13.
 
