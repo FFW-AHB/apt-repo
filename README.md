@@ -2,7 +2,7 @@
 
 Central FFW-AHB Debian package archive.
 
-[Browse packages and archive files](https://ffw-ahb.github.io/apt-repro/)
+[Browse packages and archive files](https://ffw-ahb.github.io/apt-repo/)
 
 ## Use the archive
 
@@ -11,7 +11,7 @@ The archive targets Debian 12 (`bookworm`) and Debian 13 (`trixie`). Available a
 1. Download the public signing key and check its fingerprint.
 
    ```sh
-   curl --fail --location --output apt-repo.asc https://ffw-ahb.github.io/apt-repro/apt-repo.asc
+   curl --fail --location --output apt-repo.asc https://ffw-ahb.github.io/apt-repo/apt-repo.asc
    gpg --show-keys --fingerprint apt-repo.asc
    ```
 
@@ -22,8 +22,8 @@ The archive targets Debian 12 (`bookworm`) and Debian 13 (`trixie`). Available a
    ```sh
    suite=bookworm
    sudo install -d -m 0755 /etc/apt/keyrings
-   sudo install -m 0644 apt-repo.asc /etc/apt/keyrings/ffw-ahb-apt-repro.asc
-   printf 'Types: deb\nURIs: https://ffw-ahb.github.io/apt-repro/\nSuites: %s\nComponents: main\nSigned-By: /etc/apt/keyrings/ffw-ahb-apt-repro.asc\n' "$suite" | sudo tee /etc/apt/sources.list.d/ffw-ahb-apt-repro.sources > /dev/null
+   sudo install -m 0644 apt-repo.asc /etc/apt/keyrings/ffw-ahb-apt-repo.asc
+   printf 'Types: deb\nURIs: https://ffw-ahb.github.io/apt-repo/\nSuites: %s\nComponents: main\nSigned-By: /etc/apt/keyrings/ffw-ahb-apt-repo.asc\n' "$suite" | sudo tee /etc/apt/sources.list.d/ffw-ahb-apt-repo.sources > /dev/null
    ```
 
 3. Refresh the indexes and install a package. Replace `PACKAGE_NAME` with the name of the package you want.
