@@ -1,6 +1,15 @@
 [
   {
     "repository": "FFW-AHB/FFW-Einsatzbericht",
-    "distributions": ["bookworm", "trixie"]
+    "distributions": ["bookworm", "trixie"],
+    "allow_missing_release": true
+  },
+  {
+    "repository": "FFW-AHB/FFW-Einsatzbericht-Server",
+    "distributions": ["bookworm", "trixie"],
+    "asset_pattern": "ffw-einsatzbericht-server_*_amd64.deb",
+    "package": "ffw-einsatzbericht-server",
+    "architecture": "amd64",
+    "allow_missing_release": true
   }
 ]

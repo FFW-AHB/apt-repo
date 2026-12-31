@@ -31,14 +31,18 @@ jobs:
         run: |
           jq -e 'type == "array" and length > 0 and all(.[]; (.repository | type == "string" and test("^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$")) and (.distributions | type == "array" and length > 0 and all(.[]; type == "string" and test("^[a-z0-9][a-z0-9.-]*$"))))' conf/sources.json > /dev/null
           mapfile -t configured_distributions < <(awk '$1 == "Codename:" { print $2 }' conf/distributions)
-          mkdir -p incoming
+          mkdir -p incoming published-sources
           shopt -s nullglob
+          found_packages=false
 
           jq -c '.[]' conf/sources.json > "$RUNNER_TEMP/apt-sources.jsonl"
           while IFS= read -r source; do
             repository="$(jq -r '.repository' <<< "$source")"
             pattern="$(jq -r '.asset_pattern // "*.deb"' <<< "$source")"
             tag="$(jq -r '.tag // ""' <<< "$source")"
+            name="$(jq -r '.package // ""' <<< "$source")"
+            architecture="$(jq -r '.architecture // ""' <<< "$source")"
+            marker="${repository//\//_}.txt"
             mapfile -t targets < <(jq -r '.distributions[]' <<< "$source")
             for target in "${targets[@]}"; do
               if ! printf '%s\n' "${configured_distributions[@]}" | grep -Fxq -- "$target"; then
@@ -49,9 +53,33 @@ jobs:
 
             download_dir="$(mktemp -d "$RUNNER_TEMP/apt-source.XXXXXX")"
             tag_args=()
-            if [[ -n "$tag" ]]; then
-              tag_args+=("$tag")
+            if [[ -z "$tag" && "$(jq -r '.allow_missing_release // false' <<< "$source")" == true ]]; then
+              # A registered project may not have shipped its first release yet.
+              # An API error or a published release with missing assets is still fatal.
+              published="$(gh api --paginate "repos/$repository/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')"
+              if [[ -z "$published" ]]; then
+                status="$(curl --silent --show-error --location --max-time 30 --retry 2 \
+                  --output /dev/null --write-out '%{http_code}' \
+                  "https://ffw-ahb.github.io/apt-repo/published-sources/$marker?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")"
+                if [[ "$status" != 404 ]]; then
+                  echo "Die Quelle $repository wurde bereits veröffentlicht oder ihr Archivstatus ist unklar (HTTP $status). Das Archiv bleibt unverändert." >&2
+                  exit 1
+                fi
+                echo "Noch keine stabile Veröffentlichung für $repository; Quelle wird übersprungen."
+                continue
+              fi
             fi
+            if [[ -n "$name" || -n "$architecture" ]]; then
+              : "${name:?Paketname der Quelle fehlt}" "${architecture:?Architektur der Quelle fehlt}"
+              if [[ -z "$tag" ]]; then
+                tag="$(gh api "repos/$repository/releases/latest" --jq .tag_name)"
+              fi
+              if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+                echo "Ungültiger Paket-Tag für $repository: $tag" >&2
+                exit 1
+              fi
+            fi
+            if [[ -n "$tag" ]]; then tag_args+=("$tag"); fi
             gh release download --repo "$repository" --dir "$download_dir" --pattern "$pattern" --pattern "$pattern.sha256" -- "${tag_args[@]}"
             packages=("$download_dir"/*.deb)
             if (( ${#packages[@]} == 0 )); then
@@ -66,6 +94,12 @@ jobs:
                 exit 1
               fi
               printf '%s  %s\n' "${expected,,}" "$package_file" | sha256sum --check
+              if [[ -n "$name" ]] && [[ "$(dpkg-deb -f "$package_file" Package)" != "$name" ||
+                "$(dpkg-deb -f "$package_file" Architecture)" != "$architecture" ||
+                "$(dpkg-deb -f "$package_file" Version)" != "${tag#v}" ]]; then
+                echo "Paketname, Architektur oder Version stimmen nicht mit der freigegebenen Quelle überein: $package_file" >&2
+                exit 1
+              fi
             done
 
             for target in "${targets[@]}"; do
@@ -73,7 +107,13 @@ jobs:
               source_dir="$(mktemp -d "incoming/$target/source.XXXXXX")"
               cp -- "${packages[@]}" "$source_dir/"
             done
+            found_packages=true
+            printf '%s\n' "$repository" > "published-sources/$marker"
           done < "$RUNNER_TEMP/apt-sources.jsonl"
+          if [[ "$found_packages" != true ]]; then
+            echo 'Keine Pakete gefunden; das APT-Archiv wird nicht ersetzt.' >&2
+            exit 1
+          fi
 
       - name: Add package architectures to the target distributions
         run: |
@@ -146,7 +186,7 @@ jobs:
           done
 
           mkdir -p site
-          cp -R dists pool site/
+          cp -R dists pool published-sources site/
           cp apt-repo.asc site/
 
       - name: Test repository with APT
