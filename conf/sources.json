@@ -1,0 +1,6 @@
+[
+  {
+    "repository": "FFW-AHB/FFW-Einsatzbericht",
+    "distributions": ["bookworm", "trixie"]
+  }
+]
