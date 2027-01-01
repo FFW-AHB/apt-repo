@@ -1,6 +1,9 @@
 name: Publish APT repository
 
 on:
+  push:
+    branches: [main]
+    paths: ['conf/directory-index.html']
   workflow_dispatch:
   repository_dispatch:
     types: [apt-release-published]
@@ -240,17 +243,21 @@ jobs:
           template = Template(template_path.read_text(encoding="utf-8"))
           directories = [root, *(path for path in root.rglob("*") if path.is_dir())]
           for directory in directories:
-              title = f"APT repository / {directory.relative_to(root).as_posix()}" if directory != root else "APT repository"
-              links = ['<li><a href="../">Parent directory</a></li>'] if directory != root else []
+              title = f"Paketarchiv / {directory.relative_to(root).as_posix()}" if directory != root else "Paketarchiv"
+              links = ['<li><a href="../">Übergeordnetes Verzeichnis</a></li>'] if directory != root else []
               for entry in sorted(directory.iterdir(), key=lambda path: (not path.is_dir(), path.name)):
                   if entry.name == "index.html":
                       continue
+                  if directory == root and entry.name in {"pool", "dists", "apt-repo.asc"}:
+                      continue  # These already have their own cards on the home page.
                   suffix = "/" if entry.is_dir() else ""
                   href = quote(entry.name) + suffix
                   label = escape(entry.name) + suffix
                   links.append(f'<li><a href="{href}">{label}</a></li>')
               (directory / "index.html").write_text(
-                  template.substitute(title=escape(title), entries="\n      ".join(links)),
+                  template.substitute(title=escape(title), entries="\n      ".join(links),
+                                      heading="h2" if directory == root else "h1",
+                                      directory_heading="Weitere Verzeichnisse" if directory == root else escape(title)),
                   encoding="utf-8",
               )
           PY
